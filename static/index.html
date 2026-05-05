@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroSync — Cognitive Fatigue Monitor</title>
+    <meta name="description" content="Non-intrusive real-time cognitive fatigue detection via keyboard and mouse behavioral analysis.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ══════════════ DATASET MODAL ══════════════ -->
+<div class="modal-overlay hidden" id="dataset-modal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h2>📊 Training Dataset</h2>
+            <div class="modal-actions">
+                <a id="download-link" href="/api/dataset/download" download="neurosync_training_data.csv">
+                    <button class="btn btn-primary" style="width:auto;padding:6px 16px;margin:0;font-size:12px;">⬇ Download CSV</button>
+                </a>
+                <button class="modal-close" id="modal-close-btn" title="Close">✕</button>
+            </div>
+        </div>
+        <div class="modal-meta" id="dataset-meta">
+            <span>Loading…</span>
+        </div>
+        <div class="modal-table-wrap">
+            <table class="dataset-table" id="dataset-table">
+                <thead id="dataset-thead"></thead>
+                <tbody id="dataset-tbody">
+                    <tr><td colspan="10" class="empty-row">Loading dataset…</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="modal-footer">
+            <div class="pagination">
+                <button class="page-btn" id="page-prev" disabled>← Prev</button>
+                <span class="page-info" id="page-info">Page 1</span>
+                <button class="page-btn" id="page-next">Next →</button>
+            </div>
+            <span class="page-info" id="dataset-total">0 rows</span>
+        </div>
+    </div>
+</div>
+
+<div class="app-shell">
+
+    <!-- ══════════════ SIDEBAR ══════════════ -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">🧠</div>
+            <div class="logo-text">
+                <span class="logo-name">NeuroSync</span>
+                <span class="logo-sub">Cognitive Monitor</span>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <p class="section-label">Connection</p>
+            <div class="status-row">
+                <span class="status-dot" id="status-dot"></span>
+                <span class="status-text" id="status-text">Connecting…</span>
+            </div>
+        </div>
+
+        <!-- ── Detection Mode Toggle ── -->
+        <div class="sidebar-section">
+            <p class="section-label">Detection Mode</p>
+            <div class="mode-toggle-wrap">
+                <button class="mode-btn active" id="mode-auto-btn">⚡ Auto</button>
+                <button class="mode-btn" id="mode-manual-btn">✏ Manual</button>
+            </div>
+            <div class="auto-result-box" id="auto-result-box" style="display:none;">
+                <div class="auto-result-label">Auto-Detected</div>
+                <div class="auto-result-value" id="auto-detect-label">—</div>
+                <div class="auto-result-score" id="auto-detect-score"></div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <p class="section-label">Session</p>
+            <div class="session-info" id="session-elapsed">— Not started —</div>
+            <div class="session-id" id="session-id-display"></div>
+        </div>
+
+        <div class="sidebar-section">
+            <p class="section-label">Controls</p>
+            <button class="btn btn-primary" id="btn-start">▶ Start Session</button>
+            <button class="btn btn-danger" id="btn-stop" disabled>⬛ Stop Session</button>
+        </div>
+
+        <!-- ── Manual label section (shown in manual mode after stop) ── -->
+        <div class="sidebar-section" id="label-section" style="display:none;">
+            <p class="section-label">Rate Your Fatigue</p>
+            <div class="fatigue-slider-wrap">
+                <input type="range" id="fatigue-score-input" min="1" max="5" step="1" value="3">
+                <div class="slider-labels">
+                    <span>Fresh</span>
+                    <span id="score-display">3</span>
+                    <span>Exhausted</span>
+                </div>
+            </div>
+            <div class="activity-wrap">
+                <label for="activity-select" class="field-label">Activity</label>
+                <select id="activity-select">
+                    <option value="coding">💻 Coding</option>
+                    <option value="browsing">🌐 Browsing</option>
+                    <option value="writing">✍️ Writing</option>
+                    <option value="data-entry">📊 Data Entry</option>
+                    <option value="reading">📖 Reading</option>
+                    <option value="meetings">🎙 Meetings</option>
+                </select>
+            </div>
+            <button class="btn btn-success" id="btn-label">✓ Save &amp; Label</button>
+        </div>
+
+        <!-- ── Auto save section (shown in auto mode after stop) ── -->
+        <div class="sidebar-section" id="auto-save-section" style="display:none;">
+            <p class="section-label">Activity Tag</p>
+            <div class="activity-wrap">
+                <select id="activity-select-auto">
+                    <option value="coding">💻 Coding</option>
+                    <option value="browsing">🌐 Browsing</option>
+                    <option value="writing">✍️ Writing</option>
+                    <option value="data-entry">📊 Data Entry</option>
+                    <option value="reading">📖 Reading</option>
+                    <option value="meetings">🎙 Meetings</option>
+                </select>
+            </div>
+            <button class="btn btn-success" id="btn-auto-save">✓ Save Session</button>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>Data stays local.<br>No network transmission.</p>
+        </div>
+    </aside>
+
+    <!-- ══════════════ MAIN ══════════════ -->
+    <main class="main-content">
+
+        <header class="top-bar">
+            <div class="top-bar-left">
+                <h1>Real-time Cognitive Assessment</h1>
+                <p>Monitoring behavioral patterns to infer cognitive state</p>
+            </div>
+            <div class="top-bar-right">
+                <button class="chip-btn" id="btn-view-dataset">📊 View Dataset</button>
+                <div class="chip" id="model-chip">⬤ Model Loading…</div>
+            </div>
+        </header>
+
+        <!-- Alert Banner -->
+        <div class="alert-banner" id="alert-banner" style="display:none;">
+            <span class="alert-icon" id="alert-icon">⚠</span>
+            <div class="alert-body">
+                <strong id="alert-title">Alert</strong>
+                <span id="alert-desc"></span>
+            </div>
+            <button class="alert-close" onclick="document.getElementById('alert-banner').style.display='none'">✕</button>
+        </div>
+
+        <!-- Gauge + Metrics Row -->
+        <div class="gauge-metrics-row">
+            <div class="card gauge-card" id="gauge-card">
+                <div class="gauge-label">Fatigue Score</div>
+                <div class="gauge-wrap">
+                    <svg class="gauge-svg" viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="12" stroke-linecap="round"/>
+                        <path id="gauge-arc" d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="12" stroke-linecap="round"
+                              stroke-dasharray="251.2" stroke-dashoffset="251.2" style="transition: stroke-dashoffset 0.8s ease;"/>
+                    </svg>
+                    <div class="gauge-center">
+                        <div class="gauge-score" id="gauge-score">0%</div>
+                        <div class="gauge-level" id="gauge-level">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-strip">
+                <div class="card metric-card">
+                    <div class="metric-icon">⌨️</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-typing">—</div>
+                        <div class="metric-label">Keys / sec</div>
+                        <div class="metric-sub" id="m-typing-sub"></div>
+                    </div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-icon">⌫</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-backspace">—</div>
+                        <div class="metric-label">Backspace Rate</div>
+                    </div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-icon">🖱️</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-velocity">—</div>
+                        <div class="metric-label">Mouse Velocity</div>
+                    </div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-icon">⏸️</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-idle">—</div>
+                        <div class="metric-label">Idle Ratio</div>
+                    </div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-icon">🖱</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-clicks">—</div>
+                        <div class="metric-label">Clicks / sec</div>
+                    </div>
+                </div>
+                <div class="card metric-card">
+                    <div class="metric-icon">⏱️</div>
+                    <div class="metric-body">
+                        <div class="metric-value" id="m-elapsed">—</div>
+                        <div class="metric-label">Elapsed</div>
+                        <div class="metric-sub" id="m-pauses"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="card chart-card span-2">
+                <div class="chart-header">
+                    <h3>Fatigue Score Timeline</h3>
+                    <span class="chart-badge" id="chart-badge-1">Live</span>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="fatigue-chart"></canvas>
+                </div>
+            </div>
+            <div class="card chart-card">
+                <div class="chart-header"><h3>Keystroke Dynamics</h3></div>
+                <div class="chart-wrap"><canvas id="keystroke-chart"></canvas></div>
+            </div>
+            <div class="card chart-card">
+                <div class="chart-header"><h3>Mouse Velocity</h3></div>
+                <div class="chart-wrap"><canvas id="mouse-chart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Bottom Row -->
+        <div class="bottom-row">
+            <div class="card explain-card" id="explain-card">
+                <h3>🔍 Why This Score?</h3>
+                <p class="explain-sentence" id="explain-sentence">Run a session to see the explanation.</p>
+                <div class="explain-factors" id="explain-factors"></div>
+                <div class="feature-bars" id="feature-bars"></div>
+            </div>
+            <div class="card history-card">
+                <h3>📋 Session History</h3>
+                <div class="history-table-wrap">
+                    <table class="history-table" id="history-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Duration</th>
+                                <th>Activity</th>
+                                <th>Mode</th>
+                                <th>Fatigue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <tr><td colspan="5" class="empty-row">No sessions yet</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<script src="/static/script.js"></script>
+</body>
+</html>

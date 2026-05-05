@@ -1,0 +1,1 @@
+["typing_speed", "dwell_time_mean", "dwell_time_std", "flight_time_mean", "flight_time_std", "backspace_rate", "typing_speed_variance", "total_keystrokes", "avg_velocity", "total_distance", "click_frequency", "movement_smoothness", "session_duration", "active_ratio", "idle_ratio", "pause_count", "total_idle_sec", "time_of_day_sin", "time_of_day_cos"]
